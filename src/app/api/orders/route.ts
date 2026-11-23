@@ -95,12 +95,14 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
-    console.error(err);
+    console.error("Create order error:", err);
 
     return NextResponse.json(
       {
         error:
-          "Unable to save order. Your entered information has not been cleared.",
+          err instanceof Error
+            ? `Unable to save order: ${err.message}`
+            : "Unable to save order. Your entered information has not been cleared.",
       },
       { status: 500 }
     );
