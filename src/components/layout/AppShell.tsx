@@ -4,8 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { LayoutGrid, ListChecks, PlusCircle, TrendingUp } from "lucide-react";
-import { KineticMotionField } from "@/components/ui/KineticMotionField";
-import { NatureAmbientDecor } from "@/components/ui/NatureAmbientDecor";
+import { MagicalSkyAmbient } from "@/components/ui/MagicalSkyAmbient";
 
 interface NavItem {
   href: string;
@@ -24,9 +23,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row bg-[#FAF8F5]">
+    <div className="relative min-h-screen flex flex-col md:flex-row bg-[#FAF8F5]">
+      {/* Magical Ambient Sky (Daylight Flying Birds <-> Moonlight Santa Claus & Stars) in True Background */}
+      <MagicalSkyAmbient />
+
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-border bg-white md:flex md:flex-col">
+      <aside className="relative z-10 hidden w-64 shrink-0 border-r border-border bg-white md:flex md:flex-col shadow-2xs">
         <div className="flex items-center gap-3 border-b border-border px-5 py-4">
           <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-amber-300/70 bg-white p-0.5 shadow-xs">
             <Image
@@ -68,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile header */}
-      <header className="flex items-center gap-3 border-b border-border bg-white px-4 py-3 md:hidden">
+      <header className="relative z-10 flex items-center gap-3 border-b border-border bg-white px-4 py-3 md:hidden shadow-2xs">
         <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-300/70 bg-white p-0.5 shadow-xs">
           <Image
             src="/logo.png"
@@ -85,14 +87,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Main page content */}
-      <main className="flex-1 pb-24 md:pb-16">{children}</main>
-
-      {/* Colorful Breathing Trees, Flowers, and Ambient Petals */}
-      <NatureAmbientDecor />
-
-      {/* Kinetic Motion Track with hopping cars & toy characters */}
-      <KineticMotionField />
+      {/* Main page content - strictly above background */}
+      <main className="relative z-10 flex-1 pb-24 md:pb-16">{children}</main>
 
       {/* Mobile bottom nav */}
       <nav className="fixed bottom-0 left-0 right-0 z-20 flex border-t border-border bg-white/95 backdrop-blur-md md:hidden">
