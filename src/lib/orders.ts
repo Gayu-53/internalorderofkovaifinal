@@ -480,17 +480,28 @@ export async function uploadOrderFileBlob(
   originalFilename: string
 ): Promise<string> {
   const supabase = getSupabaseAdmin();
-  const extension = originalFilename.includes(".")
+  const rawExt = originalFilename.includes(".")
     ? originalFilename.split(".").pop()
     : "bin";
+  const extension = (rawExt || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
   const path = `${orderId}/${crypto.randomUUID()}.${extension}`;
 
   const { error } = await supabase.storage
     .from(ORDER_FILES_BUCKET)
     .upload(path, file, { contentType, upsert: false });
 
-  if (error) throw new Error(`Failed to upload file: ${error.message}`);
+  if (error) throw new Error(`Failed to upload file to storage: ${error.message}`);
   return path;
+}
+
+export async function getOrderFileSignedUrl(storagePath: string): Promise<string | null> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.storage
+    .from(ORDER_FILES_BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
+
+  if (error || !data) return null;
+  return data.signedUrl;
 }
 
 // In-memory cache for distinct sizes and categories (60s TTL)

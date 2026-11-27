@@ -1,11 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addOrderFile, getOrderById, uploadOrderFileBlob } from "@/lib/orders";
+import {
+  addOrderFile,
+  getOrderById,
+  getOrderFileSignedUrl,
+  uploadOrderFileBlob,
+} from "@/lib/orders";
 import { validateOrderFile } from "@/lib/validation";
+
+const OWNER_COOKIE = "owner_access";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Server-side authentication check for custom PIN/password
+  const ownerAccess = req.cookies.get(OWNER_COOKIE)?.value;
+  if (ownerAccess !== "authorized") {
+    return NextResponse.json(
+      { error: "Owner access required." },
+      { status: 401 }
+    );
+  }
+
   const { id: orderId } = await params;
 
   const order = await getOrderById(orderId);
@@ -17,7 +33,7 @@ export async function POST(
   try {
     formData = await req.formData();
   } catch {
-    return NextResponse.json({ error: "Invalid upload." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid upload request." }, { status: 400 });
   }
 
   const file = formData.get("file");
@@ -50,11 +66,17 @@ export async function POST(
       isPrimary || existingCount === 0,
       existingCount
     );
-    return NextResponse.json({ file: savedFile }, { status: 201 });
+
+    // Generate signed URL so newly uploaded file can immediately render and download
+    const url = await getOrderFileSignedUrl(storagePath);
+
+    return NextResponse.json({ file: { ...savedFile, url } }, { status: 201 });
   } catch (err) {
-    console.error(err);
+    console.error("Order file upload failed:", err);
+    const message =
+      err instanceof Error ? err.message : "File upload failed. Please try again.";
     return NextResponse.json(
-      { error: "File upload failed. Please try again." },
+      { error: message },
       { status: 500 }
     );
   }

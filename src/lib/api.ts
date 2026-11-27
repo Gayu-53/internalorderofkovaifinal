@@ -7,6 +7,7 @@ import type {
   SalesSummary,
 } from "./types";
 import type { OrderInput } from "./validation";
+import { compressImageIfNeeded } from "./imageCompression";
 
 const apiCache = new Map<string, { data: unknown; expiry: number }>();
 
@@ -27,9 +28,30 @@ export function clearApiCache() {
 }
 
 async function parseOrThrow<T>(res: Response): Promise<T> {
-  const data = await res.json().catch(() => ({}));
+  let data: { error?: string } = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Response body was not JSON (e.g. Vercel 413 or edge proxy HTML error)
+  }
+
   if (!res.ok) {
-    throw new Error(data.error || "Something went wrong. Please try again.");
+    if (res.status === 413) {
+      throw new Error(
+        "File is too large for the server. Please select a smaller file (under 4.5MB)."
+      );
+    }
+    if (res.status === 401) {
+      throw new Error(
+        data.error || "Owner access required. Please verify your PIN/password."
+      );
+    }
+    if (res.status === 404) {
+      throw new Error(data.error || "Requested resource not found.");
+    }
+    throw new Error(
+      data.error || `Server request failed (Status ${res.status}). Please try again.`
+    );
   }
   return data as T;
 }
@@ -111,8 +133,13 @@ export async function uploadOrderFile(
   file: File,
   isPrimary = false
 ): Promise<{ file: OrderFile }> {
+  let fileToUpload = file;
+  if (typeof window !== "undefined") {
+    fileToUpload = await compressImageIfNeeded(file);
+  }
+
   const formData = new FormData();
-  formData.append("file", file);
+  formData.append("file", fileToUpload);
   formData.append("is_primary", String(isPrimary));
   const res = await fetch(`/api/orders/${orderId}/files`, {
     method: "POST",
