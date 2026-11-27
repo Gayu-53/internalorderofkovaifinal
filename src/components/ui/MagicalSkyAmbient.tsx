@@ -15,17 +15,16 @@ export function MagicalSkyAmbient() {
     return () => clearInterval(skyTimer);
   }, []);
 
-  // Rain trigger: activates on the hour (minutes === 0) OR runs a refreshing 45s rain shower every 15 minutes
+  // Rain trigger: activates on the hour (minutes === 0)
   useEffect(() => {
     function checkRainTime() {
       const now = new Date();
-      // True if at the top of the hour (e.g. 10:00, 11:00) for 3 minutes
       const isTopOfHour = now.getMinutes() >= 0 && now.getMinutes() < 3;
       setIsRaining(isTopOfHour);
     }
 
     checkRainTime();
-    const rainInterval = setInterval(checkRainTime, 30000); // Check every 30s
+    const rainInterval = setInterval(checkRainTime, 30000);
     return () => clearInterval(rainInterval);
   }, []);
 
@@ -176,6 +175,171 @@ export function MagicalSkyAmbient() {
           }
         }
 
+        /* ========================================================
+           GOLDEN RETRIEVER & PUPPY PLAY, SLEEP, RUN CYCLE ANIMATIONS
+           ======================================================== */
+        @keyframes mamaDogCycle {
+          /* Phase 1: Playing & Running outside (0% to 38%) */
+          0% {
+            transform: translateX(0px) scaleX(1);
+            opacity: 1;
+          }
+          18% {
+            transform: translateX(-110px) scaleX(1);
+            opacity: 1;
+          }
+          20% {
+            transform: translateX(-110px) scaleX(-1);
+            opacity: 1;
+          }
+          36% {
+            transform: translateX(10px) scaleX(-1);
+            opacity: 1;
+          }
+          /* Phase 2: Trot into Doghouse (38% to 48%) */
+          42% {
+            transform: translateX(50px) scaleX(1);
+            opacity: 0.95;
+          }
+          48% {
+            transform: translateX(85px) scale(0.6);
+            opacity: 0;
+          }
+          /* Phase 3: Sleeping inside (48% to 78%) */
+          78% {
+            transform: translateX(85px) scale(0.6);
+            opacity: 0;
+          }
+          /* Phase 4: Waking up & Coming out (78% to 100%) */
+          82% {
+            transform: translateX(75px) scale(0.85);
+            opacity: 1;
+          }
+          90% {
+            transform: translateX(35px) scale(1);
+            opacity: 1;
+          }
+          100% {
+            transform: translateX(0px) scale(1);
+            opacity: 1;
+          }
+        }
+
+        @keyframes puppyCycle {
+          /* Phase 1: Puppy following mama playing & running (0% to 38%) */
+          0% {
+            transform: translateX(30px) scaleX(1);
+            opacity: 1;
+          }
+          18% {
+            transform: translateX(-80px) scaleX(1);
+            opacity: 1;
+          }
+          20% {
+            transform: translateX(-80px) scaleX(-1);
+            opacity: 1;
+          }
+          36% {
+            transform: translateX(35px) scaleX(-1);
+            opacity: 1;
+          }
+          /* Phase 2: Puppy following mama into doghouse (38% to 48%) */
+          42% {
+            transform: translateX(65px) scaleX(1);
+            opacity: 0.95;
+          }
+          48% {
+            transform: translateX(95px) scale(0.6);
+            opacity: 0;
+          }
+          /* Phase 3: Sleeping inside house (48% to 78%) */
+          78% {
+            transform: translateX(95px) scale(0.6);
+            opacity: 0;
+          }
+          /* Phase 4: Coming out happy with mama (78% to 100%) */
+          82% {
+            transform: translateX(85px) scale(0.85);
+            opacity: 1;
+          }
+          90% {
+            transform: translateX(55px) scale(1);
+            opacity: 1;
+          }
+          100% {
+            transform: translateX(30px) scale(1);
+            opacity: 1;
+          }
+        }
+
+        /* Bounding running gait */
+        @keyframes dogRunningGait {
+          0%, 100% {
+            transform: translateY(0px) rotate(0deg);
+          }
+          50% {
+            transform: translateY(-10px) rotate(4deg);
+          }
+        }
+
+        @keyframes puppyJoyHop {
+          0%, 100% {
+            transform: translateY(0px) rotate(0deg);
+          }
+          50% {
+            transform: translateY(-14px) rotate(-6deg);
+          }
+        }
+
+        /* Floating sleep bubbles above doghouse during sleeping phase */
+        @keyframes dogSleepingZzz {
+          0%, 46% {
+            opacity: 0;
+            transform: translateY(0px) scale(0.8);
+          }
+          50% {
+            opacity: 0.9;
+            transform: translateY(-6px) scale(1);
+          }
+          64% {
+            opacity: 0.95;
+            transform: translateY(-22px) scale(1.2);
+          }
+          76% {
+            opacity: 0;
+            transform: translateY(-38px) scale(1.3);
+          }
+          100% {
+            opacity: 0;
+          }
+        }
+
+        /* Playful tennis ball bouncing with mama and puppy */
+        @keyframes tennisBallPlay {
+          0%, 100% {
+            transform: translateX(-25px) translateY(0px);
+            opacity: 1;
+          }
+          18% {
+            transform: translateX(-125px) translateY(-18px);
+            opacity: 1;
+          }
+          36% {
+            transform: translateX(-10px) translateY(0px);
+            opacity: 1;
+          }
+          44% {
+            opacity: 0;
+          }
+          82% {
+            opacity: 0;
+          }
+          88% {
+            opacity: 1;
+            transform: translateX(20px) translateY(-8px);
+          }
+        }
+
         .anim-tree-left {
           transform-origin: bottom center;
           animation: treeBreatheLeft 6s ease-in-out infinite;
@@ -222,6 +386,30 @@ export function MagicalSkyAmbient() {
 
         .anim-raindrop {
           animation: rainfallFall linear infinite;
+        }
+
+        .anim-mama-dog {
+          animation: mamaDogCycle 32s ease-in-out infinite;
+        }
+
+        .anim-mama-gait {
+          animation: dogRunningGait 0.7s ease-in-out infinite;
+        }
+
+        .anim-puppy {
+          animation: puppyCycle 32s ease-in-out infinite;
+        }
+
+        .anim-puppy-gait {
+          animation: puppyJoyHop 0.5s ease-in-out infinite;
+        }
+
+        .anim-sleep-zzz {
+          animation: dogSleepingZzz 32s ease-in-out infinite;
+        }
+
+        .anim-tennis-ball {
+          animation: tennisBallPlay 32s ease-in-out infinite;
         }
       `}</style>
 
@@ -344,7 +532,7 @@ export function MagicalSkyAmbient() {
             Carefully framed in left & right margins (z-0 behind cards)
             ======================================================== */}
 
-        {/* LEFT CORNER: Big Lush Breathing Canopy Tree (Rich & Visible, behind cards) */}
+        {/* LEFT CORNER: Big Lush Breathing Canopy Tree */}
         <div className="anim-tree-left absolute bottom-0 left-0 hidden xl:block z-0 pointer-events-none opacity-85">
           <svg width="145" height="190" viewBox="0 0 145 190" className="drop-shadow-sm">
             <path
@@ -370,7 +558,7 @@ export function MagicalSkyAmbient() {
           </svg>
         </div>
 
-        {/* RIGHT CORNER: Warm Amber Autumn Tree (Rich & Visible, behind cards) */}
+        {/* RIGHT CORNER: Warm Amber Autumn Tree */}
         <div className="anim-tree-right absolute bottom-0 right-0 hidden xl:block z-0 pointer-events-none opacity-85">
           <svg width="150" height="195" viewBox="0 0 150 195" className="drop-shadow-sm">
             <path
@@ -394,6 +582,82 @@ export function MagicalSkyAmbient() {
               <circle cx="84" cy="66" r="3.5" fill="#ffffff" />
             </g>
           </svg>
+        </div>
+
+        {/* ========================================================
+            GOLDEN RETRIEVER MAMA & PUPPY WITH THEIR COZY DOGHOUSE
+            Big, Prominent, Playing, Running, Sleeping & Heading In/Out!
+            ======================================================== */}
+        <div className="absolute bottom-2 right-12 z-0 hidden lg:flex items-end gap-3 pointer-events-none">
+          {/* Running & Playing Mama Golden Retriever & Puppy Track */}
+          <div className="relative flex items-end">
+            {/* Playful Tennis Ball */}
+            <div className="anim-tennis-ball absolute -top-4 left-6 text-xl">
+              🎾
+            </div>
+
+            {/* Big Mama Golden Retriever */}
+            <div className="anim-mama-dog relative">
+              <div className="anim-mama-gait flex flex-col items-center">
+                <span className="text-6xl drop-shadow-md select-none">
+                  🐕
+                </span>
+                <span className="text-[10px] font-black text-amber-800 bg-amber-100/80 px-1.5 py-0.2 rounded-full -mt-1 shadow-2xs">
+                  Golden Mama 💛
+                </span>
+              </div>
+            </div>
+
+            {/* Cute Puppy Following Mama */}
+            <div className="anim-puppy relative -ml-2">
+              <div className="anim-puppy-gait flex flex-col items-center">
+                <span className="text-4xl drop-shadow-sm select-none">
+                  🐶
+                </span>
+                <span className="text-[9px] font-bold text-amber-700 bg-amber-50/80 px-1 rounded-full -mt-0.5 shadow-2xs">
+                  Puppy 🐾
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Cozy Wooden Doghouse with Sleeping Zzz */}
+          <div className="relative flex flex-col items-center ml-2">
+            {/* Floating Sleep Zzz Bubbles (drifts when they are sleeping inside) */}
+            <div className="anim-sleep-zzz absolute -top-8 left-1/2 -translate-x-1/2 text-lg font-bold text-indigo-400 drop-shadow-sm">
+              💤
+            </div>
+
+            {/* Doghouse SVG Body */}
+            <div className="relative flex flex-col items-center">
+              <svg width="105" height="100" viewBox="0 0 105 100" className="drop-shadow-md">
+                {/* Roof */}
+                <polygon points="52,6 2,44 102,44" fill="#c0392b" stroke="#962d22" strokeWidth="3" />
+                {/* Roof chimney/ridge */}
+                <polygon points="52,2 5,42 12,42 52,8 92,42 99,42" fill="#e74c3c" />
+                {/* Wooden House Walls */}
+                <rect x="15" y="44" width="75" height="52" fill="#d35400" rx="3" stroke="#a04000" strokeWidth="2.5" />
+                {/* Wooden Horizontal Planks */}
+                <line x1="15" y1="58" x2="90" y2="58" stroke="#ba4a00" strokeWidth="1.5" />
+                <line x1="15" y1="72" x2="90" y2="72" stroke="#ba4a00" strokeWidth="1.5" />
+                <line x1="15" y1="86" x2="90" y2="86" stroke="#ba4a00" strokeWidth="1.5" />
+                {/* Cozy Doorway Arch */}
+                <path d="M36 96 L36 68 A16 16 0 0 1 68 68 L68 96 Z" fill="#2c3e50" stroke="#1a252f" strokeWidth="2" />
+                {/* Soft cozy warm light glow inside doorway */}
+                <circle cx="52" cy="74" r="8" fill="#f39c12" opacity="0.4" />
+                {/* Bone Nameplate above door */}
+                <rect x="38" y="47" width="28" height="9" fill="#fdfefe" rx="3" stroke="#bdc3c7" strokeWidth="1" />
+                <text x="52" y="54" fontSize="6" fontWeight="bold" textAnchor="middle" fill="#7f8c8d">
+                  HOME 🦴
+                </text>
+              </svg>
+
+              {/* Little Water & Food Bowl */}
+              <div className="absolute -bottom-1 -left-4 text-base drop-shadow-xs">
+                🥣
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </>
