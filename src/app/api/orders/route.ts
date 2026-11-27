@@ -7,6 +7,7 @@ import {
 } from "@/lib/orders";
 
 import { orderInputSchema } from "@/lib/validation";
+import { sendNewOrderNotification } from "@/lib/notifications";
 
 import type {
   ProductionStatus,
@@ -90,20 +91,29 @@ export async function POST(req: NextRequest) {
   try {
     const order = await createOrder(parsed.data);
 
+    // Send notifications in background (does not block order response)
+    sendNewOrderNotification(order).catch((err) =>
+      console.error("Notification dispatch error:", err)
+    );
+
     return NextResponse.json(
       { order },
       { status: 201 }
     );
   } catch (err) {
     console.error("Create order error:", err);
+    const rawMessage = err instanceof Error ? err.message : "";
+    let userMessage = err instanceof Error
+      ? `Unable to save order: ${err.message}`
+      : "Unable to save order. Your entered information has not been cleared.";
+
+    if (rawMessage.includes("fetch failed") || rawMessage.includes("ENOTFOUND")) {
+      userMessage =
+        "Cannot connect to Supabase database. Your Supabase project appears to be paused. Please unpause/restore it in the Supabase Dashboard (https://supabase.com/dashboard).";
+    }
 
     return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? `Unable to save order: ${err.message}`
-            : "Unable to save order. Your entered information has not been cleared.",
-      },
+      { error: userMessage },
       { status: 500 }
     );
   }

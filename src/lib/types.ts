@@ -57,6 +57,8 @@ export interface LineItem {
   size: string | null;
   colour: string | null;
   customization_data: CustomField[];
+  image_url?: string | null;
+  image_path?: string | null;
 }
 
 /**
@@ -77,6 +79,8 @@ export function normalizeLineItems(raw: unknown): LineItem[] {
       size: typeof item.size === "string" ? item.size : null,
       colour: typeof item.colour === "string" ? item.colour : null,
       customization_data: normalizeCustomFields(item.customization_data),
+      image_url: typeof item.image_url === "string" ? item.image_url : null,
+      image_path: typeof item.image_path === "string" ? item.image_path : null,
     }))
     .filter((item) => item.category_text || item.product_text);
 }

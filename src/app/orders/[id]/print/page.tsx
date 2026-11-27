@@ -171,11 +171,20 @@ export default function DispatchSlipPage({
         {/* Products */}
         {order.line_items.map((item, i) => (
           <div key={i} className="mb-6">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-              {order.line_items.length > 1
-                ? `Product ${i + 1}`
-                : "Order details"}
-            </p>
+            <div className="mb-2 flex items-start justify-between gap-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                {order.line_items.length > 1
+                  ? `Product ${i + 1}`
+                  : "Order details"}
+              </p>
+              {item.image_url && (
+                <img
+                  src={item.image_url}
+                  alt={item.product_text || "Product"}
+                  className="h-14 w-14 rounded-lg border border-border object-cover"
+                />
+              )}
+            </div>
 
             <table className="w-full text-sm">
               <tbody>

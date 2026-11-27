@@ -115,6 +115,19 @@ export async function updateOrderStatusRequest(
   return parseOrThrow(res);
 }
 
+export async function batchUpdateOrderStatusRequest(
+  ids: string[],
+  status: string
+): Promise<{ success: boolean; count: number }> {
+  clearApiCache();
+  const res = await fetch("/api/orders/batch-status", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids, status }),
+  });
+  return parseOrThrow(res);
+}
+
 export async function updateOrderUrgencyRequest(
   id: string,
   urgency: "NORMAL" | "URGENT"

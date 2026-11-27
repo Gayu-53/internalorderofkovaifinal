@@ -22,9 +22,11 @@ import {
 } from "@/components/orders/StagedFilePicker";
 import {
   createOrderRequest,
+  updateOrderRequest,
   uploadOrderFile,
   fetchOrders,
 } from "@/lib/api";
+import type { LineItemInput } from "@/lib/validation";
 import type {
   PaymentStatus,
   UrgencyLevel,
@@ -290,7 +292,7 @@ export default function NewOrderPage() {
     setSubmitting(true);
 
     try {
-      const cleanedLineItems = lineItems.map(
+      const cleanedLineItems: LineItemInput[] = lineItems.map(
         (item) => ({
           category_text: item.category_text.trim(),
           product_text: item.product_text.trim(),
@@ -301,6 +303,8 @@ export default function NewOrderPage() {
             item.customization_data.filter(
               (f) => f.label.trim().length > 0
             ),
+          image_path: item.image_path ?? null,
+          image_url: item.image_url ?? null,
         })
       );
 
@@ -317,8 +321,46 @@ export default function NewOrderPage() {
 
       setCreatedOrderId(order.id);
       setCreatedOrderNumber(order.order_number);
-      setSubmitting(false);
 
+      let failureCount = 0;
+      const updatedLineItems = [...cleanedLineItems];
+      let hasProductUploads = false;
+
+      // Upload product-specific pictures first
+      for (let i = 0; i < lineItems.length; i++) {
+        const item = lineItems[i];
+        if (item.image_file) {
+          setFileUploadStatus("uploading");
+          try {
+            const { file: uploaded } = await uploadOrderFile(
+              order.id,
+              item.image_file,
+              i === 0
+            );
+            updatedLineItems[i] = {
+              ...updatedLineItems[i],
+              image_path: uploaded.storage_path,
+              image_url: uploaded.url,
+            };
+            hasProductUploads = true;
+          } catch (err) {
+            console.error(`Failed to upload picture for Product ${i + 1}:`, err);
+            failureCount += 1;
+          }
+        }
+      }
+
+      if (hasProductUploads) {
+        try {
+          await updateOrderRequest(order.id, {
+            line_items: updatedLineItems,
+          });
+        } catch (err) {
+          console.error("Failed to link pictures to products:", err);
+        }
+      }
+
+      // Upload any additional general files
       const readyFiles = stagedFiles.filter(
         (f) => f.status === "ready"
       );
@@ -326,34 +368,34 @@ export default function NewOrderPage() {
       if (readyFiles.length > 0) {
         setFileUploadStatus("uploading");
 
-        let failureCount = 0;
-
         for (const f of readyFiles) {
           try {
             await uploadOrderFile(
               order.id,
               f.file,
-              f.localId === primaryLocalId
+              !hasProductUploads && f.localId === primaryLocalId
             );
           } catch {
             failureCount += 1;
           }
         }
-
-        setFileUploadStatus(
-          failureCount > 0
-            ? "partial-failure"
-            : "done"
-        );
-
-        if (failureCount > 0) {
-          toast.error(
-            `${failureCount} file${
-              failureCount === 1 ? "" : "s"
-            } couldn't be uploaded. You can add them from the order page.`
-          );
-        }
       }
+
+      setFileUploadStatus(
+        failureCount > 0
+          ? "partial-failure"
+          : "done"
+      );
+
+      if (failureCount > 0) {
+        toast.error(
+          `${failureCount} file${
+            failureCount === 1 ? "" : "s"
+          } couldn't be uploaded. You can add them from the order page.`
+        );
+      }
+
+      setSubmitting(false);
     } catch (err) {
       setSubmitError(
         err instanceof Error
@@ -573,25 +615,6 @@ export default function NewOrderPage() {
           )}
         </section>
 
-        {/* Files */}
-        <section className="rounded-2xl border border-border bg-white p-5">
-          <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-muted">
-            Files
-          </h2>
-
-          <p className="mb-4 text-sm text-ink-muted">
-            Add every photo or document the customer sent
-            — any file type, several at once.
-          </p>
-
-          <StagedFilePicker
-            files={stagedFiles}
-            onFilesChange={setStagedFiles}
-            primaryLocalId={primaryLocalId}
-            onPrimaryChange={setPrimaryLocalId}
-          />
-        </section>
-
         {/* Products */}
         <section className="rounded-2xl border border-border bg-white p-5">
           <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-muted">
@@ -599,7 +622,7 @@ export default function NewOrderPage() {
           </h2>
 
           <p className="mb-4 text-sm text-ink-muted">
-            Add every product in this order — tap
+            Upload picture, product name, size, and customization details for each product. Tap
             &quot;Add another product&quot; for more than one.
           </p>
 
@@ -607,6 +630,24 @@ export default function NewOrderPage() {
             items={lineItems}
             onChange={setLineItems}
             errors={lineItemErrors}
+          />
+        </section>
+
+        {/* Additional Files (Optional) */}
+        <section className="rounded-2xl border border-border bg-white p-5">
+          <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-muted">
+            Additional Documents or Files (Optional)
+          </h2>
+
+          <p className="mb-4 text-sm text-ink-muted">
+            Any general PDFs, Word documents, or references not tied to a single product.
+          </p>
+
+          <StagedFilePicker
+            files={stagedFiles}
+            onFilesChange={setStagedFiles}
+            primaryLocalId={primaryLocalId}
+            onPrimaryChange={setPrimaryLocalId}
           />
         </section>
 

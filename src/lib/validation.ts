@@ -14,6 +14,8 @@ const lineItemSchema = z.object({
       })
     )
     .default([]),
+  image_path: z.string().trim().optional().nullable(),
+  image_url: z.string().trim().optional().nullable(),
 });
 
 export const orderInputSchema = z.object({

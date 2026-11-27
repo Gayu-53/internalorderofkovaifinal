@@ -40,35 +40,30 @@ function normalizeOrder(raw: unknown): Order {
   };
 }
 
-async function attachFileUrls(files: OrderFile[]): Promise<OrderFile[]> {
-  if (files.length === 0) return files;
-  const supabase = getSupabaseAdmin();
-  const paths = files.map((f) => f.storage_path);
-  const { data, error } = await supabase.storage
-    .from(ORDER_FILES_BUCKET)
-    .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
-
-  if (error || !data) return files;
-
-  return files.map((f, i) => ({ ...f, url: data[i]?.signedUrl ?? null }));
-}
-
 async function batchAttachFileUrls(orders: Order[]): Promise<Order[]> {
-  const allFiles: OrderFile[] = [];
+  const allPaths = new Set<string>();
+
   for (const order of orders) {
     if (order.files && order.files.length > 0) {
       order.files.sort(
         (a, b) =>
           Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order
       );
-      allFiles.push(...order.files);
+      for (const file of order.files) {
+        if (file.storage_path) allPaths.add(file.storage_path);
+      }
+    }
+    if (order.line_items) {
+      for (const item of order.line_items) {
+        if (item.image_path) allPaths.add(item.image_path);
+      }
     }
   }
 
-  if (allFiles.length === 0) return orders;
+  if (allPaths.size === 0) return orders;
 
   const supabase = getSupabaseAdmin();
-  const uniquePaths = Array.from(new Set(allFiles.map((f) => f.storage_path)));
+  const uniquePaths = Array.from(allPaths);
   const { data, error } = await supabase.storage
     .from(ORDER_FILES_BUCKET)
     .createSignedUrls(uniquePaths, SIGNED_URL_TTL_SECONDS);
@@ -89,6 +84,18 @@ async function batchAttachFileUrls(orders: Order[]): Promise<Order[]> {
         url: urlMap.get(f.storage_path) ?? null,
       }));
     }
+    if (order.line_items) {
+      order.line_items = order.line_items.map((item, idx) => {
+        let url = item.image_path ? (urlMap.get(item.image_path) ?? null) : null;
+        if (!url && order.files && order.files[idx]?.url) {
+          url = order.files[idx].url;
+        }
+        return {
+          ...item,
+          image_url: url,
+        };
+      });
+    }
   }
 
   return orders;
@@ -97,7 +104,40 @@ async function batchAttachFileUrls(orders: Order[]): Promise<Order[]> {
 export async function generateOrderNumber(): Promise<string> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.rpc("next_order_number");
-  if (error) throw new Error(`Failed to generate order number: ${error.message}`);
+
+  if (error) {
+    if (
+      error.message?.includes("fetch failed") ||
+      error.details?.includes("ENOTFOUND") ||
+      error.message?.includes("ENOTFOUND")
+    ) {
+      throw new Error(
+        "Cannot connect to Supabase database. Your Supabase project is paused or offline. Please unpause/restore it in the Supabase Dashboard (https://supabase.com/dashboard)."
+      );
+    }
+
+    // Fallback: If RPC function is not found or fails, generate next number from latest order
+    try {
+      const { data: latestOrder } = await supabase
+        .from("orders")
+        .select("order_number")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      let nextNum = 1;
+      if (latestOrder?.order_number) {
+        const parsed = parseInt(latestOrder.order_number.replace(/\D/g, ""), 10);
+        if (!isNaN(parsed)) {
+          nextNum = parsed + 1;
+        }
+      }
+      return String(nextNum).padStart(4, "0");
+    } catch {
+      throw new Error(`Failed to generate order number: ${error.message}`);
+    }
+  }
+
   return data as string;
 }
 
@@ -208,12 +248,8 @@ export async function getOrderById(id: string): Promise<Order | null> {
   if (error) throw new Error(`Failed to load order: ${error.message}`);
   if (!data) return null;
 
-  const order = normalizeOrder(data);
-  if (order.files) {
-    order.files.sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order);
-    order.files = await attachFileUrls(order.files);
-  }
-  return order;
+  const [orderWithUrls] = await batchAttachFileUrls([normalizeOrder(data)]);
+  return orderWithUrls ?? null;
 }
 
 export async function createOrder(input: OrderInput): Promise<Order> {
@@ -246,7 +282,8 @@ export async function createOrder(input: OrderInput): Promise<Order> {
 
   if (error) throw new Error(`Failed to create order: ${error.message}`);
   invalidateOrderMetaCache();
-  return normalizeOrder(data);
+  const [orderWithUrls] = await batchAttachFileUrls([normalizeOrder(data)]);
+  return orderWithUrls ?? normalizeOrder(data);
 }
 
 export async function updateOrder(id: string, input: Partial<OrderInput>): Promise<Order> {
@@ -277,7 +314,8 @@ export async function updateOrder(id: string, input: Partial<OrderInput>): Promi
 
   if (error) throw new Error(`Failed to update order: ${error.message}`);
   invalidateOrderMetaCache();
-  return normalizeOrder(data);
+  const [orderWithUrls] = await batchAttachFileUrls([normalizeOrder(data)]);
+  return orderWithUrls ?? normalizeOrder(data);
 }
 
 export async function updateOrderStatus(id: string, status: ProductionStatus): Promise<Order> {
@@ -291,6 +329,18 @@ export async function updateOrderStatus(id: string, status: ProductionStatus): P
 
   if (error) throw new Error(`Failed to update order status: ${error.message}`);
   return normalizeOrder(data);
+}
+
+export async function batchUpdateOrderStatus(ids: string[], status: ProductionStatus): Promise<number> {
+  if (!ids || ids.length === 0) return 0;
+  const supabase = getSupabaseAdmin();
+  const { error, count } = await supabase
+    .from("orders")
+    .update({ production_status: status })
+    .in("id", ids);
+
+  if (error) throw new Error(`Failed to update orders: ${error.message}`);
+  return count ?? ids.length;
 }
 
 export async function updateOrderUrgency(id: string, urgency: UrgencyLevel): Promise<Order> {

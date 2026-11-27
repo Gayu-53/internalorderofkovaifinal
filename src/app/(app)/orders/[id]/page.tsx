@@ -25,7 +25,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { PaymentStatusBadge } from "@/components/ui/StatusBadge";
-import { fetchOrder, updateOrderRequest } from "@/lib/api";
+import { fetchOrder, updateOrderRequest, uploadOrderFile } from "@/lib/api";
 import type { Order, PaymentStatus } from "@/lib/types";
 import toast from "react-hot-toast";
 
@@ -183,6 +183,10 @@ export default function OrderDetailsPage({
         size: item.size ?? "",
         colour: item.colour ?? "",
         customization_data: item.customization_data,
+        image_url: item.image_url ?? null,
+        image_path: item.image_path ?? null,
+        image_file: null,
+        image_preview: null,
       }))
     );
 
@@ -237,10 +241,29 @@ export default function OrderDetailsPage({
     setSaving(true);
 
     try {
+      // Upload any newly selected product pictures
+      const itemsWithUploads = [...editLineItems];
+      for (let i = 0; i < itemsWithUploads.length; i++) {
+        const it = itemsWithUploads[i];
+        if (it.image_file) {
+          try {
+            const { file: uploaded } = await uploadOrderFile(order.id, it.image_file, i === 0);
+            itemsWithUploads[i] = {
+              ...it,
+              image_path: uploaded.storage_path,
+              image_url: uploaded.url,
+              image_file: null,
+            };
+          } catch (err) {
+            console.error("Failed to upload image during edit:", err);
+          }
+        }
+      }
+
       const { order: updated } = await updateOrderRequest(order.id, {
         customer_details: customerDetails.trim(),
 
-        line_items: editLineItems.map((item) => ({
+        line_items: itemsWithUploads.map((item) => ({
           category_text: item.category_text.trim(),
           product_text: item.product_text.trim(),
           quantity: Number(item.quantity) || 1,
@@ -249,6 +272,8 @@ export default function OrderDetailsPage({
           customization_data: item.customization_data.filter(
             (f) => f.label.trim().length > 0
           ),
+          image_path: item.image_path ?? null,
+          image_url: item.image_url ?? null,
         })),
 
         total_amount: amount ? Number(amount) : null,
@@ -441,13 +466,36 @@ export default function OrderDetailsPage({
                       : ""
                   }
                 >
-                  <p className="mb-1 text-xs text-ink-muted">
-                    {item.category_text}
-                  </p>
+                  <div className="mb-3 flex items-start gap-4">
+                    {item.image_url ? (
+                      <a
+                        href={item.image_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group relative block shrink-0"
+                        title="Click to view full image"
+                      >
+                        <img
+                          src={item.image_url}
+                          alt={item.product_text || "Product image"}
+                          className="h-20 w-20 shrink-0 rounded-xl border border-border object-cover shadow-2xs transition-transform group-hover:scale-105 sm:h-24 sm:w-24"
+                        />
+                        <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                          View
+                        </span>
+                      </a>
+                    ) : null}
 
-                  <p className="mb-3 font-display text-lg font-bold text-ink">
-                    {item.product_text}
-                  </p>
+                    <div className="min-w-0 flex-1">
+                      <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                        {item.category_text}
+                      </p>
+
+                      <p className="font-display text-lg font-bold text-ink">
+                        {item.product_text}
+                      </p>
+                    </div>
+                  </div>
 
                   <div className="grid grid-cols-3 gap-4">
                     <div>
