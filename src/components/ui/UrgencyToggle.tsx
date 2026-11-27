@@ -28,6 +28,7 @@ export function UrgencyToggle({ value, onChange, urgentCount }: UrgencyTogglePro
           <button
             key={opt.key}
             type="button"
+            suppressHydrationWarning
             onClick={() => onChange(opt.key)}
             className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
               active

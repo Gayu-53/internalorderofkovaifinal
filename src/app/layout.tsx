@@ -30,9 +30,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${poppins.variable} ${inter.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-paper text-ink">
+      <body suppressHydrationWarning className="min-h-full flex flex-col bg-paper text-ink">
         {children}
         <Toaster
           position="top-center"

@@ -22,6 +22,7 @@ export function StatusFilterBar({
         <button
           key={opt.key}
           type="button"
+          suppressHydrationWarning
           onClick={() => onChange(opt.key)}
           className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
             value === opt.key
