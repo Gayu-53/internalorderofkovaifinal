@@ -60,6 +60,10 @@ export function LineItemsEditor({
   }
 
   function handleFileSelect(index: number, file: File) {
+    const existingPreview = items[index]?.image_preview;
+    if (existingPreview) {
+      URL.revokeObjectURL(existingPreview);
+    }
     const preview = URL.createObjectURL(file);
     updateItem(index, {
       image_file: file,
@@ -68,6 +72,10 @@ export function LineItemsEditor({
   }
 
   function removeImage(index: number) {
+    const existingPreview = items[index]?.image_preview;
+    if (existingPreview) {
+      URL.revokeObjectURL(existingPreview);
+    }
     updateItem(index, {
       image_file: null,
       image_preview: null,
@@ -147,6 +155,7 @@ export function LineItemsEditor({
                           onChange={(e) => {
                             const file = e.target.files?.[0];
                             if (file) handleFileSelect(index, file);
+                            e.target.value = "";
                           }}
                         />
                       </label>
@@ -177,6 +186,7 @@ export function LineItemsEditor({
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) handleFileSelect(index, file);
+                        e.target.value = "";
                       }}
                     />
                   </label>

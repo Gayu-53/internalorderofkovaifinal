@@ -319,14 +319,11 @@ export default function NewOrderPage() {
         urgency,
       });
 
-      setCreatedOrderId(order.id);
-      setCreatedOrderNumber(order.order_number);
-
       let failureCount = 0;
       const updatedLineItems = [...cleanedLineItems];
       let hasProductUploads = false;
 
-      // Upload product-specific pictures first
+      // Upload product-specific pictures first and attach each path to its exact product
       for (let i = 0; i < lineItems.length; i++) {
         const item = lineItems[i];
         if (item.image_file) {
@@ -335,7 +332,7 @@ export default function NewOrderPage() {
             const { file: uploaded } = await uploadOrderFile(
               order.id,
               item.image_file,
-              i === 0
+              !hasProductUploads
             );
             updatedLineItems[i] = {
               ...updatedLineItems[i],
@@ -357,6 +354,7 @@ export default function NewOrderPage() {
           });
         } catch (err) {
           console.error("Failed to link pictures to products:", err);
+          toast.error("Order created, but failed to link product pictures. Please check on the order page.");
         }
       }
 
@@ -381,11 +379,13 @@ export default function NewOrderPage() {
         }
       }
 
-      setFileUploadStatus(
-        failureCount > 0
-          ? "partial-failure"
-          : "done"
-      );
+      if (hasProductUploads || readyFiles.length > 0) {
+        setFileUploadStatus(
+          failureCount > 0 ? "partial-failure" : "done"
+        );
+      } else {
+        setFileUploadStatus("idle");
+      }
 
       if (failureCount > 0) {
         toast.error(
@@ -395,6 +395,9 @@ export default function NewOrderPage() {
         );
       }
 
+      // Present the created order screen only after all product pictures are uploaded & linked
+      setCreatedOrderId(order.id);
+      setCreatedOrderNumber(order.order_number);
       setSubmitting(false);
     } catch (err) {
       setSubmitError(
@@ -704,7 +707,10 @@ export default function NewOrderPage() {
           disabled={submitting}
         >
           {submitting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <span className="flex items-center justify-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {fileUploadStatus === "uploading" ? "Uploading photos..." : "Saving order..."}
+            </span>
           ) : (
             "Create Order"
           )}

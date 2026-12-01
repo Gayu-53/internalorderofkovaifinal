@@ -2,7 +2,7 @@
 
 import { memo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronDown, ChevronUp, Image as ImageIcon, Loader2, Truck } from "lucide-react";
+import { CheckCircle2, FileText, Image as ImageIcon, Loader2, Truck } from "lucide-react";
 import type { Order, ProductionStatus } from "@/lib/types";
 import { ProductionStatusBadge, UrgencyBadge } from "@/components/ui/StatusBadge";
 import { extractCustomerName } from "@/lib/customerUtils";
@@ -23,12 +23,17 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({
   onStatusUpdated,
 }: ProductionOrderCardProps) {
   const [updating, setUpdating] = useState<ProductionStatus | null>(null);
-  const [expanded, setExpanded] = useState(false);
 
   const isUrgent = order.urgency === "URGENT";
   const customerName = extractCustomerName(order.customer_details);
   const items = order.line_items || [];
   const totalQty = items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
+
+  // Separate unlinked general files from files already attached to a specific product
+  const linkedPaths = new Set(items.map((it) => it.image_path).filter(Boolean));
+  const unlinkedFiles = (order.files ?? []).filter(
+    (f) => f.url && !linkedPaths.has(f.storage_path)
+  );
 
   async function handleSetStatus(newStatus: ProductionStatus, e: React.MouseEvent) {
     e.preventDefault();
@@ -37,7 +42,12 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({
     setUpdating(newStatus);
     try {
       const { order: updated } = await updateOrderStatusRequest(order.id, newStatus);
-      const label = newStatus === "READY" ? "Ready 🎉" : newStatus === "DISPATCHED" ? "Dispatched 🚚" : newStatus;
+      const label =
+        newStatus === "READY"
+          ? "Ready 🎉"
+          : newStatus === "DISPATCHED"
+          ? "Dispatched 🚚 (images cleared)"
+          : newStatus;
       toast.success(`Order ${order.order_number} marked as ${label}`);
       if (onStatusUpdated) onStatusUpdated(updated);
     } catch (err) {
@@ -46,10 +56,6 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({
       setUpdating(null);
     }
   }
-
-  // Display top 3 products or all if expanded
-  const displayItems = expanded ? items : items.slice(0, 3);
-  const remainingCount = items.length - 3;
 
   return (
     <div
@@ -70,7 +76,7 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({
               checked={isSelected}
               onChange={onToggleSelect}
               onClick={(e) => e.stopPropagation()}
-              className="h-4 w-4 rounded border-border-strong text-brand focus:ring-brand cursor-pointer"
+              className="h-4 w-4 cursor-pointer rounded border-border-strong text-brand focus:ring-brand"
             />
           )}
           <Link
@@ -95,10 +101,10 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({
         Customer: <span className="font-bold text-ink">{customerName}</span>
       </div>
 
-      {/* Products To Make List */}
+      {/* ALL Products To Make List (Never Collapsed) */}
       <div className="divide-y divide-border/60 p-4">
-        {displayItems.map((item, idx) => (
-          <div key={idx} className="flex gap-3.5 py-3 first:pt-0 last:pb-0">
+        {items.map((item, idx) => (
+          <div key={idx} className="flex gap-3.5 py-3.5 first:pt-0 last:pb-0">
             {/* Product Image Thumbnail */}
             {item.image_url ? (
               <a
@@ -106,37 +112,43 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                className="group/img relative block shrink-0"
+                className="group/img relative block shrink-0 self-start"
                 title="Tap to view full image"
               >
                 <img
                   src={item.image_url}
-                  alt={item.product_text || "Product image"}
-                  className="h-14 w-14 shrink-0 rounded-xl border border-border object-cover shadow-2xs transition-transform group-hover/img:scale-105"
+                  alt={item.product_text || `Product ${idx + 1}`}
+                  className="h-20 w-20 shrink-0 rounded-xl border border-border object-cover shadow-2xs transition-transform group-hover/img:scale-105"
                 />
                 <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40 text-[10px] font-bold text-white opacity-0 transition-opacity group-hover/img:opacity-100">
                   Zoom
                 </span>
               </a>
             ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-border-strong/60 bg-paper/60 text-ink-faint">
+              <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center self-start rounded-xl border border-border-strong/60 bg-paper/60 text-ink-faint">
                 <ImageIcon className="h-6 w-6" />
+                <span className="mt-0.5 text-[9px] font-medium">No Photo</span>
               </div>
             )}
 
-            {/* Product Making Details */}
+            {/* Full Product Making Details */}
             <div className="min-w-0 flex-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="truncate text-sm font-bold text-ink">
-                  {item.category_text} — {item.product_text}
-                </p>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                    Product {idx + 1} · {item.category_text}
+                  </span>
+                  <p className="text-sm font-bold text-ink break-words">
+                    {item.product_text}
+                  </p>
+                </div>
                 <span className="shrink-0 rounded-md bg-paper px-2 py-0.5 text-xs font-bold text-ink">
                   Qty: {item.quantity}
                 </span>
               </div>
 
               {/* Specs: Size & Colour */}
-              <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+              <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
                 {item.size && (
                   <span className="rounded-md bg-blue-50 px-2 py-0.5 font-medium text-blue-700">
                     Size: {item.size}
@@ -155,7 +167,7 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({
                   {item.customization_data
                     .filter((f) => f.value && f.value.trim().length > 0)
                     .map((f, fi) => (
-                      <p key={fi} className="text-ink">
+                      <p key={fi} className="text-ink break-words">
                         <span className="font-semibold text-ink-muted">{f.label}:</span>{" "}
                         <span className="font-bold text-ink">{f.value}</span>
                       </p>
@@ -166,27 +178,50 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({
           </div>
         ))}
 
-        {/* Expand / Collapse toggle for orders with many products */}
-        {remainingCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setExpanded(!expanded)}
-            className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-semibold text-ink-muted hover:bg-paper"
-          >
-            {expanded ? (
-              <>
-                <ChevronUp className="h-3.5 w-3.5" /> Show less
-              </>
-            ) : (
-              <>
-                <ChevronDown className="h-3.5 w-3.5" /> + {remainingCount} more products in this order
-              </>
-            )}
-          </button>
+        {/* Any extra general files not assigned to a specific product */}
+        {unlinkedFiles.length > 0 && (
+          <div className="pt-3 mt-3 border-t border-border/60">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+              Additional Reference Files ({unlinkedFiles.length})
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {unlinkedFiles.map((f) =>
+                f.content_type?.startsWith("image/") && f.url ? (
+                  <a
+                    key={f.id}
+                    href={f.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="block"
+                    title={f.original_filename || "Additional image"}
+                  >
+                    <img
+                      src={f.url}
+                      alt={f.original_filename || "Attachment"}
+                      className="h-12 w-12 rounded-lg border border-border object-cover hover:scale-105 transition-transform"
+                    />
+                  </a>
+                ) : f.url ? (
+                  <a
+                    key={f.id}
+                    href={f.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex items-center gap-1 rounded-lg border border-border bg-paper px-2 py-1 text-[11px] font-medium text-ink hover:bg-paper-raised"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span className="max-w-[110px] truncate">{f.original_filename || "File"}</span>
+                  </a>
+                ) : null
+              )}
+            </div>
+          </div>
         )}
       </div>
 
-      {/* Workshop Action Footer - No "Start Making", Direct Quick Mark Ready & Dispatch */}
+      {/* Workshop Action Footer - Direct Quick Mark Ready & Dispatch */}
       <div className="border-t border-border bg-paper/40 p-3">
         {order.production_status === "PENDING" || order.production_status === "PRODUCTION" ? (
           <div className="flex items-center gap-2">
@@ -243,7 +278,7 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({
           </div>
         ) : (
           <div className="flex items-center justify-between text-xs text-ink-muted">
-            <span className="font-semibold text-blue-700 flex items-center gap-1">
+            <span className="flex items-center gap-1 font-semibold text-blue-700">
               <Truck className="h-3.5 w-3.5" /> Dispatched
             </span>
             <Link href={`/orders/${order.id}`} className="font-semibold text-brand-dark hover:underline">

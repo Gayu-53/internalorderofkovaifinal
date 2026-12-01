@@ -9,8 +9,11 @@ import {
   Loader2,
 } from "lucide-react";
 
+import type { LineItem } from "@/lib/types";
+
 type OrderFile = {
   id: string;
+  storage_path?: string;
   url: string | null;
   original_filename: string | null;
   content_type: string | null;
@@ -19,6 +22,8 @@ type OrderFile = {
 type OrderFilesProps = {
   files?: OrderFile[];
   orderNumber?: string;
+  lineItems?: LineItem[];
+  isDispatched?: boolean;
 };
 
 function isImageFile(contentType: string | null): boolean {
@@ -28,6 +33,8 @@ function isImageFile(contentType: string | null): boolean {
 export default function OrderFiles({
   files = [],
   orderNumber = "order",
+  lineItems = [],
+  isDispatched = false,
 }: OrderFilesProps) {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadingAll, setDownloadingAll] = useState(false);
@@ -162,10 +169,12 @@ export default function OrderFiles({
 
       {files.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-paper p-6 text-center text-sm text-ink-muted">
-          No customer files were uploaded for this order.
+          {isDispatched
+            ? "Images and files were automatically deleted after dispatch to save storage."
+            : "No customer files were uploaded for this order."}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {files.map((file, index) => {
             const filename =
               file.original_filename ||
@@ -175,11 +184,54 @@ export default function OrderFiles({
               file.url &&
               isImageFile(file.content_type);
 
+            // Match this file to its exact product(s) by storage_path
+            const matchedProducts = lineItems
+              .map((item, idx) => ({ item, idx }))
+              .filter(
+                ({ item }) =>
+                  file.storage_path &&
+                  item.image_path &&
+                  item.image_path === file.storage_path
+              );
+
             return (
               <div
                 key={file.id}
-                className="overflow-hidden rounded-xl border border-border bg-white"
+                className="overflow-hidden rounded-xl border border-border bg-white shadow-2xs"
               >
+                {/* Show exact matched product details for each image */}
+                {matchedProducts.length > 0 ? (
+                  <div className="border-b border-border bg-brand/10 px-4 py-2.5">
+                    {matchedProducts.map(({ item, idx }) => (
+                      <div key={idx} className={idx > 0 ? "mt-2 pt-2 border-t border-border/50" : ""}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-ink">
+                            Product {idx + 1}: {item.category_text} — {item.product_text}
+                          </span>
+                          <span className="rounded-md bg-white px-2 py-0.5 text-xs font-bold text-ink">
+                            Qty: {item.quantity}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-2 text-xs text-ink-muted">
+                          {item.size && <span>Size: <strong className="text-ink">{item.size}</strong></span>}
+                          {item.colour && <span>Colour: <strong className="text-ink">{item.colour}</strong></span>}
+                          {item.customization_data
+                            ?.filter((f) => f.value?.trim())
+                            .map((f, fi) => (
+                              <span key={fi}>
+                                {f.label}: <strong className="text-ink">{f.value}</strong>
+                              </span>
+                            ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="border-b border-border/60 bg-paper/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                    Additional Order File
+                  </div>
+                )}
+
                 {image && (
                   <div className="flex justify-center bg-paper p-3">
                     <img

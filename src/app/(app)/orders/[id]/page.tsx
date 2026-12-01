@@ -256,6 +256,9 @@ export default function OrderDetailsPage({
             };
           } catch (err) {
             console.error("Failed to upload image during edit:", err);
+            toast.error(`Failed to upload picture for Product ${i + 1}. Please try again.`);
+            setSaving(false);
+            return;
           }
         }
       }
@@ -460,11 +463,7 @@ export default function OrderDetailsPage({
               {order.line_items.map((item, i) => (
                 <div
                   key={i}
-                  className={
-                    i > 0
-                      ? "border-t border-border pt-4"
-                      : ""
-                  }
+                  className="rounded-xl border border-border/80 bg-paper/25 p-4"
                 >
                   <div className="mb-3 flex items-start gap-4">
                     {item.image_url ? (
@@ -477,8 +476,8 @@ export default function OrderDetailsPage({
                       >
                         <img
                           src={item.image_url}
-                          alt={item.product_text || "Product image"}
-                          className="h-20 w-20 shrink-0 rounded-xl border border-border object-cover shadow-2xs transition-transform group-hover:scale-105 sm:h-24 sm:w-24"
+                          alt={item.product_text || `Product ${i + 1}`}
+                          className="h-24 w-24 shrink-0 rounded-xl border border-border object-cover shadow-2xs transition-transform group-hover:scale-105 sm:h-28 sm:w-28"
                         />
                         <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
                           View
@@ -488,10 +487,10 @@ export default function OrderDetailsPage({
 
                     <div className="min-w-0 flex-1">
                       <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                        {item.category_text}
+                        Product {i + 1} · {item.category_text}
                       </p>
 
-                      <p className="font-display text-lg font-bold text-ink">
+                      <p className="font-display text-lg font-bold text-ink break-words">
                         {item.product_text}
                       </p>
                     </div>
@@ -636,6 +635,8 @@ export default function OrderDetailsPage({
         <OrderFiles
           files={order.files ?? []}
           orderNumber={order.order_number}
+          lineItems={order.line_items}
+          isDispatched={order.production_status === "DISPATCHED"}
         />
 
         <div className="mt-4">

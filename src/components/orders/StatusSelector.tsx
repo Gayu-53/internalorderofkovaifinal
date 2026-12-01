@@ -26,7 +26,11 @@ export function StatusSelector({
     try {
       const { order: updated } = await updateOrderStatusRequest(order.id, status);
       onUpdated(updated);
-      toast.success(`Order ${order.order_number} moved to ${PRODUCTION_STATUS_CONFIG[status].label}.`);
+      toast.success(
+        status === "DISPATCHED"
+          ? `Order ${order.order_number} marked as Dispatched (images cleared from storage).`
+          : `Order ${order.order_number} moved to ${PRODUCTION_STATUS_CONFIG[status].label}.`
+      );
     } catch (err) {
       // Revert if API fails
       onUpdated({ ...order, production_status: previousStatus });

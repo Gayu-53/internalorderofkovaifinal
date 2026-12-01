@@ -33,7 +33,7 @@ export function BatchActionBar({
         status === "READY"
           ? "Ready 🎉"
           : status === "DISPATCHED"
-          ? "Dispatched 🚚"
+          ? "Dispatched 🚚 (images cleared)"
           : status === "PRODUCTION"
           ? "In Production"
           : "Pending";

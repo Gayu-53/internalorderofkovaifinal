@@ -85,10 +85,20 @@ async function batchAttachFileUrls(orders: Order[]): Promise<Order[]> {
       }));
     }
     if (order.line_items) {
-      order.line_items = order.line_items.map((item, idx) => {
+      const anyItemHasImagePath = order.line_items.some((item) => Boolean(item.image_path));
+      order.line_items = order.line_items.map((item) => {
         let url = item.image_path ? (urlMap.get(item.image_path) ?? null) : null;
-        if (!url && order.files && order.files[idx]?.url) {
-          url = order.files[idx].url;
+        // Legacy fallback ONLY for single-product orders created before per-product image_path existed
+        if (
+          !anyItemHasImagePath &&
+          !url &&
+          order.line_items.length === 1 &&
+          order.files &&
+          order.files.length === 1 &&
+          order.files[0]?.url &&
+          order.files[0].content_type?.startsWith("image/")
+        ) {
+          url = order.files[0].url;
         }
         return {
           ...item,
@@ -318,6 +328,92 @@ export async function updateOrder(id: string, input: Partial<OrderInput>): Promi
   return orderWithUrls ?? normalizeOrder(data);
 }
 
+async function deleteOrderFilesByOrderIds(orderIds: string[]): Promise<void> {
+  if (!orderIds || orderIds.length === 0) return;
+  const supabase = getSupabaseAdmin();
+  const pathsToRemove = new Set<string>();
+
+  // 1. Collect storage paths from order_files
+  const { data: files } = await supabase
+    .from("order_files")
+    .select("id, storage_path")
+    .in("order_id", orderIds);
+
+  for (const f of files ?? []) {
+    if (f.storage_path) pathsToRemove.add(f.storage_path);
+  }
+
+  // 2. Collect storage paths referenced in line_items and clear image references
+  const { data: ordersData } = await supabase
+    .from("orders")
+    .select("id, line_items")
+    .in("id", orderIds);
+
+  for (const row of ordersData ?? []) {
+    const rawItems = Array.isArray(row.line_items) ? row.line_items : [];
+    let modified = false;
+    const cleanedItems = rawItems.map((it: Record<string, unknown>) => {
+      if (typeof it.image_path === "string" && it.image_path) {
+        pathsToRemove.add(it.image_path);
+      }
+      const hasImage =
+        (it.image_path !== null && it.image_path !== undefined) ||
+        (it.image_url !== null && it.image_url !== undefined);
+      if (hasImage) {
+        modified = true;
+        return { ...it, image_path: null, image_url: null };
+      }
+      return it;
+    });
+
+    if (modified) {
+      await supabase
+        .from("orders")
+        .update({ line_items: cleanedItems })
+        .eq("id", row.id);
+    }
+  }
+
+  // 3. Also list each order's storage folder to catch any remaining files
+  for (const orderId of orderIds) {
+    try {
+      const { data: listed } = await supabase.storage
+        .from(ORDER_FILES_BUCKET)
+        .list(orderId, { limit: 1000 });
+      for (const obj of listed ?? []) {
+        if (obj.name && obj.id) {
+          pathsToRemove.add(`${orderId}/${obj.name}`);
+        }
+      }
+    } catch {
+      // Non-fatal if folder does not exist
+    }
+  }
+
+  // 4. Delete files from Supabase Storage bucket
+  const allPaths = Array.from(pathsToRemove);
+  for (let i = 0; i < allPaths.length; i += 100) {
+    const chunk = allPaths.slice(i, i + 100);
+    const { error: storageErr } = await supabase.storage
+      .from(ORDER_FILES_BUCKET)
+      .remove(chunk);
+    if (storageErr) {
+      console.error("Failed to delete dispatched order files from storage:", storageErr);
+    }
+  }
+
+  // 5. Delete order_files database records
+  if (files && files.length > 0) {
+    const { error: dbErr } = await supabase
+      .from("order_files")
+      .delete()
+      .in("order_id", orderIds);
+    if (dbErr) {
+      console.error("Failed to delete dispatched order_files records:", dbErr);
+    }
+  }
+}
+
 export async function updateOrderStatus(id: string, status: ProductionStatus): Promise<Order> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
@@ -328,7 +424,15 @@ export async function updateOrderStatus(id: string, status: ProductionStatus): P
     .single();
 
   if (error) throw new Error(`Failed to update order status: ${error.message}`);
-  return normalizeOrder(data);
+
+  if (status === "DISPATCHED") {
+    await deleteOrderFilesByOrderIds([id]);
+    const refreshed = await getOrderById(id);
+    if (refreshed) return refreshed;
+  }
+
+  const [orderWithUrls] = await batchAttachFileUrls([normalizeOrder(data)]);
+  return orderWithUrls ?? normalizeOrder(data);
 }
 
 export async function batchUpdateOrderStatus(ids: string[], status: ProductionStatus): Promise<number> {
@@ -340,6 +444,11 @@ export async function batchUpdateOrderStatus(ids: string[], status: ProductionSt
     .in("id", ids);
 
   if (error) throw new Error(`Failed to update orders: ${error.message}`);
+
+  if (status === "DISPATCHED") {
+    await deleteOrderFilesByOrderIds(ids);
+  }
+
   return count ?? ids.length;
 }
 
@@ -353,7 +462,8 @@ export async function updateOrderUrgency(id: string, urgency: UrgencyLevel): Pro
     .single();
 
   if (error) throw new Error(`Failed to update urgency: ${error.message}`);
-  return normalizeOrder(data);
+  const [orderWithUrls] = await batchAttachFileUrls([normalizeOrder(data)]);
+  return orderWithUrls ?? normalizeOrder(data);
 }
 
 export async function upsertDispatchDetails(
